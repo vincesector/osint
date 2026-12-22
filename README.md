@@ -50,3 +50,7 @@ A username match is a lead, not proof that two accounts are the same person.
 ## Tools it calls
 
 [Maigret](https://github.com/soxoj/maigret), [Sherlock](https://github.com/sherlock-project/sherlock), [Blackbird](https://github.com/antoniaci/blackbird), [user-scanner](https://github.com/kaifcodec/user-scanner), [theHarvester](https://github.com/laramies/theHarvester), [subfinder](https://github.com/projectdiscovery/subfinder), [dnsx](https://github.com/projectdiscovery/dnsx), [httpx](https://github.com/projectdiscovery/httpx), [Amass](https://github.com/owasp-amass/amass), [dnstwist](https://github.com/elceef/dnstwist), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ExifTool](https://exiftool.org). None are bundled here; `setup.sh` downloads them, and each keeps its own license.
+
+## License
+
+MIT, see [LICENSE](LICENSE). It covers the code in this repo, not the tools that `setup.sh` downloads.
