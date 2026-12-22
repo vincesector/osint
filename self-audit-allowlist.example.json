@@ -1,0 +1,11 @@
+{
+  "owner": "Your Name",
+  "handles": ["yourhandle"],
+  "emails": ["you@example.com"],
+  "domains": ["example.com"],
+  "name_variants": ["Your Name", "Your Full Name"],
+  "known_accounts": ["https://github.com/yourhandle"],
+  "browser_pages": {"x": ["yourhandle"], "linkedin": ["https://www.linkedin.com/in/yourhandle"], "instagram": [], "telegram": [], "brands": []},
+  "private_seeds": {"city": "", "phone_e164": "", "phone_local": "", "born": ""},
+  "topics": []
+}

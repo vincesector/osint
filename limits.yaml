@@ -1,0 +1,24 @@
+# per-host minimum seconds between requests (flat YAML, parsed by lib/osint/core.py)
+default: 1.0
+web.archive.org: 1.2
+crt.sh: 15
+api.etherscan.io: 0.5
+eth.blockscout.com: 0.4
+mainnet.helius-rpc.com: 0.2
+api.mainnet-beta.solana.com: 0.5
+urlscan.io: 2
+www.virustotal.com: 15
+api.github.com: 2
+github.com: 1.5
+t.me: 3
+reddit.com: 15
+discord.com: 1
+boards-api.greenhouse.io: 1
+public.api.bsky.app: 1
+api.memory.lol: 2
+gql.twitch.tv: 2
+api.xposedornot.com: 2
+gravatar.com: 1.5
+en.gravatar.com: 1.5
+keys.openpgp.org: 2
+rdap.org: 1

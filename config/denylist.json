@@ -1,0 +1,10 @@
+{
+  "hosts_always": [
+    "haveibeenpwned.com", "dehashed.com", "intelx.io", "snusbase.com", "leakcheck.io", "leakcheck.net",
+    "hudsonrock.com", "cavalier.hudsonrock.com", "psbdmp.ws", "leak-lookup.com", "leakix.net", "weleakinfo.io",
+    "pimeyes.com", "facecheck.id", "search4faces.com", "geospy.ai", "offshoreleaks.icij.org",
+    "spokeo.com", "whitepages.com", "beenverified.com", "truthfinder.com", "radaris.com", "mylife.com", "pipl.com"
+  ],
+  "hosts_self_audit_only": ["api.xposedornot.com"],
+  "note": "Hosts are matched by suffix. Self-audit-only hosts are allowed only in mode self-audit for allowlisted emails."
+}

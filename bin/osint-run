@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""osint-run: guard wrapper and pipeline entry point. Refuses to start without --purpose."""
+import argparse, json, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+
+from osint import core, guard, report, runners, tools, browser_steps  # noqa: E402
+
+TYPES = {"person": "T1", "brand": "T1", "t1": "T1", "domain": "T2", "company": "T2", "project": "T2", "t2": "T2",
+         "wallet": "T3", "address": "T3", "t3": "T3", "media": "T4", "t4": "T4", "link": "T5", "contract": "T5", "t5": "T5",
+         "self-audit": "T6", "selfaudit": "T6", "t6": "T6"}
+
+
+def load_allow():
+    p = ROOT / "self-audit-allowlist.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def need_allow():
+    if not (ROOT / "self-audit-allowlist.json").exists():
+        sys.exit("self-audit needs self-audit-allowlist.json: copy self-audit-allowlist.example.json and fill in your own details")
+
+
+def finish(run, extra=None):
+    log = (run.dir / "log.jsonl").read_text().splitlines() if (run.dir / "log.jsonl").exists() else []
+    run.meta = {"finished": core.now(), "versions": tools.versions(), "account_counts": getattr(run, "account_counts", {}),
+                "appendix": getattr(run, "appendix", []), "canary": getattr(run, "canary", None),
+                "git": getattr(run, "git", None), "provisional": getattr(run, "provisional", []),
+                "verdict": getattr(run, "verdict", None), "topic_notes": {t["title"]: t.get("note", "") for t in (load_allow().get("topics", []) if run.mode == "self-audit" else [])}, "topic_removal": {t["title"]: t.get("removal", []) for t in (load_allow().get("topics", []) if run.mode == "self-audit" else [])}, "cache_hits": sum(1 for l in log if '"cached": true' in l), **(extra or {})}
+    run.save()
+    allow = load_allow() if run.mode == "self-audit" else {}
+    browser_steps.build(run, allow)
+    return report.render(run.dir)
+
+
+def cmd_run(a):
+    t = TYPES.get(a.type.lower())
+    if not t:
+        sys.exit(f"unknown --type {a.type}; use person|domain|wallet|media|link|self-audit")
+    allow = load_allow() if t == "T6" else {}
+    mode = "self-audit" if t == "T6" else "standard"
+    if t == "T6":
+        need_allow()
+    try:
+        run = core.Run(t, a.target or "me", a.purpose or "", mode, a.fresh, allow)
+    except guard.GuardError as e:
+        sys.exit(f"REFUSED: {e}")
+    print(f"run folder: {run.dir}", flush=True)
+    try:
+        if t == "T6":
+            runners.t6_self_audit(run, allow, a.top, a.skip_heavy)
+        elif t == "T1":
+            handles = [h for h in (a.handles or a.target).split(",") if h]
+            runners.t1_person(run, allow, handles, a.top)
+        elif t == "T2":
+            runners.t2_company(run, a.target.lower())
+        elif t == "T3":
+            runners.t3_wallet(run, a.target)
+        elif t == "T4":
+            runners.t4_media(run, a.target)
+        elif t == "T5":
+            runners.t5_link(run, a.target, a.brand)
+    except guard.GuardError as e:
+        run.nf("run aborted by guard", str(e))
+        print(f"GUARD: {e}", file=sys.stderr)
+    p = finish(run)
+    print(f"report: {p}")
+    print(f"browser steps: {run.dir / 'browser_steps.md'}")
+
+
+def cmd_exec(a):
+    """Guarded single tool call: osint-run exec --purpose P [--mode self-audit] -- maigret foo ..."""
+    argv = a.argv[1:] if a.argv and a.argv[0] == "--" else a.argv
+    try:
+        run = core.Run("exec", argv[0] if argv else "none", a.purpose or "", a.mode, False, load_allow() if a.mode == "self-audit" else {})
+        rc, so, se = core.run_tool(run, argv[0], argv)
+    except guard.GuardError as e:
+        sys.exit(f"REFUSED: {e}")
+    sys.stdout.write(so)
+    sys.stderr.write(se)
+    sys.exit(rc)
+
+
+def cmd_add(a):
+    d = Path(a.run_dir)
+    D = json.loads((d / "findings.json").read_text())
+    n = len(D["findings"]) + 1
+    f = {"id": f"F-{n:03d}", "category": a.category, "claim": a.claim, "url": a.url, "tool": a.tool, "retrieved": core.now(),
+         "confidence": a.confidence, "score": a.score, "signals": [], "pii_type": a.pii_type, "how": a.how, "severity": a.severity, "fix": a.fix}
+    if a.category == "topic":
+        f.update({"topic": a.topic, "source": a.source, "result": a.result})
+    D["findings"].append(f)
+    (d / "findings.json").write_text(json.dumps(D, indent=1, ensure_ascii=False))
+    print(f"added {f['id']}")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="osint-run")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--purpose")
+    r.add_argument("--type", required=True)
+    r.add_argument("--target")
+    r.add_argument("--handles")
+    r.add_argument("--brand")
+    r.add_argument("--top", type=int, default=1500)
+    r.add_argument("--fresh", action="store_true")
+    r.add_argument("--skip-heavy", action="store_true", help="skip Maigret/Sherlock/Blackbird/user-scanner")
+    e = sub.add_parser("exec")
+    e.add_argument("--purpose")
+    e.add_argument("--mode", default="standard")
+    e.add_argument("argv", nargs=argparse.REMAINDER)
+    ad = sub.add_parser("add-finding")
+    ad.add_argument("run_dir")
+    ad.add_argument("--category", default="exposure")
+    ad.add_argument("--claim", required=True)
+    ad.add_argument("--url")
+    ad.add_argument("--tool", default="browser")
+    ad.add_argument("--confidence", default="MEDIUM")
+    ad.add_argument("--score", type=int, default=60)
+    ad.add_argument("--pii-type")
+    ad.add_argument("--severity", type=int, default=2)
+    ad.add_argument("--how")
+    ad.add_argument("--fix")
+    ad.add_argument("--topic")
+    ad.add_argument("--source")
+    ad.add_argument("--result", choices=["found", "not found", "not checked"])
+    rp = sub.add_parser("report")
+    rp.add_argument("run_dir")
+    sub.add_parser("update-lists")
+    a = ap.parse_args()
+    if a.cmd == "run":
+        cmd_run(a)
+    elif a.cmd == "exec":
+        cmd_exec(a)
+    elif a.cmd == "add-finding":
+        cmd_add(a)
+    elif a.cmd == "report":
+        print(report.render(a.run_dir))
+    elif a.cmd == "update-lists":
+        print(json.dumps(runners.update_lists(), indent=1))
+
+
+if __name__ == "__main__":
+    main()

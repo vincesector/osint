@@ -1,0 +1,11 @@
+tools/
+cache/
+runs/
+self-audit-allowlist.json
+ledger.jsonl
+__pycache__/
+*.pyc
+.venv/
+default.profraw
+.DS_Store
+.env*
